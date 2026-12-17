@@ -1,0 +1,71 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Shaadi Seating Solver - Winter Hacks 2026 (team code4DNXFE)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 512
+
+Resources:
+  EventState:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  SolveFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: seating.lambda_handler.handler
+      Environment:
+        Variables:
+          EVENT_TABLE: !Ref EventState
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref EventState
+      Events:
+        Event:
+          Type: HttpApi
+          Properties:
+            Path: /event
+            Method: GET
+        Solve:
+          Type: HttpApi
+          Properties:
+            Path: /solve
+            Method: POST
+        Rsvp:
+          Type: HttpApi
+          Properties:
+            Path: /rsvp
+            Method: POST
+        Reset:
+          Type: HttpApi
+          Properties:
+            Path: /reset
+            Method: POST
+
+  SolveStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      DefinitionUri: statemachine/solve.asl.json
+      DefinitionSubstitutions:
+        SolveFunctionArn: !GetAtt SolveFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref SolveFunction
+
+Outputs:
+  ApiUrl:
+    Description: Put this behind Amplify Hosting rewrites, or call it directly.
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  StateMachineArn:
+    Value: !Ref SolveStateMachine

@@ -1,0 +1,43 @@
+{
+  "Comment": "Solve the seating, then fail loudly if the hard constraints cannot be met.",
+  "StartAt": "Solve",
+  "States": {
+    "Solve": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${SolveFunctionArn}",
+        "Payload.$": "$"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "ResultPath": "$.solve",
+      "Next": "CheckConstraints"
+    },
+    "CheckConstraints": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.solve.Payload.hard_violations",
+          "NumericGreaterThan": 0,
+          "Next": "NeedsHuman"
+        }
+      ],
+      "Default": "Done"
+    },
+    "NeedsHuman": {
+      "Type": "Fail",
+      "Error": "Unsatisfiable",
+      "Cause": "Hard constraints cannot all be met; relax a rule or add a table."
+    },
+    "Done": {
+      "Type": "Succeed"
+    }
+  }
+}

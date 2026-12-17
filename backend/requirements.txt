@@ -1,0 +1,2 @@
+# No local dependencies: the dev server and solver are pure stdlib.
+# boto3 is provided by the AWS Lambda runtime.

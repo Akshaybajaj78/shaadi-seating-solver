@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shaadi Seating Solver</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="title">
+        <p class="eyebrow">Winter Hacks 2026 · Team code4DNXFE</p>
+        <h1>Shaadi Seating Solver</h1>
+        <p class="tagline">
+          Seat the whole wedding without seating the two feuding uncles together.
+        </p>
+      </div>
+      <div class="scoreboard" id="scoreboard" hidden>
+        <div class="stat"><strong id="score">–</strong><span>comfort score</span></div>
+        <div class="stat"><strong id="violations">–</strong><span>hard conflicts</span></div>
+        <div class="stat"><strong id="moved">–</strong><span>guests moved</span></div>
+      </div>
+    </header>
+
+    <section class="controls">
+      <button id="solve" class="primary">Solve seating</button>
+      <form id="rsvp-form">
+        <input id="rsvp-name" placeholder="Late RSVP name, e.g. Aunt Minakshi" />
+        <button type="submit">Add &amp; re-solve</button>
+      </form>
+      <button id="reset" class="ghost">Reset demo</button>
+      <p class="hint">Re-solving after a late RSVP keeps everyone else in their seats.</p>
+    </section>
+
+    <main>
+      <section id="tables" class="tables" aria-label="Seating chart"></section>
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>Rules</h2>
+          <ul id="rules" class="rules"></ul>
+        </section>
+        <section class="panel">
+          <h2>Guests</h2>
+          <div id="guests" class="guests"></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer>♿ wheelchair access · 🧣 feels the cold · ✨ just moved</footer>
+    <script src="app.js"></script>
+  </body>
+</html>
