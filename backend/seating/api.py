@@ -11,16 +11,25 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import seed
-from .solver import solve
+from .solver import Weights, solve
 
 FRONTEND = Path(__file__).resolve().parent.parent.parent / "frontend"
+DEFAULT_WEIGHTS = {"warmth": 1, "family": 6, "stability": 5}
 
 STATE: dict = {}
 
 
 def reset() -> None:
     guests, tables, rules = seed.demo_wedding()
-    STATE.update(guests=guests, tables=tables, rules=rules, plan=None, late=0)
+    STATE.update(
+        guests=guests,
+        tables=tables,
+        rules=rules,
+        plan=None,
+        late=0,
+        pins={},
+        weights=dict(DEFAULT_WEIGHTS),
+    )
 
 
 def _payload() -> dict:
@@ -29,6 +38,8 @@ def _payload() -> dict:
         "guests": [g.__dict__ for g in STATE["guests"]],
         "tables": [t.__dict__ for t in STATE["tables"]],
         "rules": [r.__dict__ for r in STATE["rules"]],
+        "pins": STATE["pins"],
+        "weights": STATE["weights"],
         "plan": None
         if plan is None
         else {
@@ -40,14 +51,21 @@ def _payload() -> dict:
     }
 
 
-def _solve(churn: bool) -> None:
-    prev = STATE["plan"].assignment if churn and STATE["plan"] else None
+def _solve(keep_seats: bool) -> None:
+    prev = STATE["plan"].assignment if keep_seats and STATE["plan"] else None
+    w = STATE["weights"]
+    weights = Weights(
+        warmth=float(w.get("warmth", 1)),
+        family=float(w.get("family", 6)),
+        churn=float(w.get("stability", 5)) * 5 if prev else 0.0,
+    )
     STATE["plan"] = solve(
         STATE["guests"],
         STATE["tables"],
         STATE["rules"],
         prev=prev,
-        churn_weight=25 if prev else 0,
+        weights=weights,
+        pins=STATE["pins"],
     )
 
 
@@ -87,20 +105,36 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802 - stdlib naming
         length = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(length) or b"{}")
+
         if self.path == "/api/solve":
-            _solve(churn=False)
-            self._json(_payload())
+            for key in ("warmth", "family", "stability"):
+                if key in body:
+                    STATE["weights"][key] = body[key]
+            _solve(keep_seats=False)
         elif self.path == "/api/rsvp":
             name = (body.get("name") or "").strip() or "Mystery Guest"
             STATE["guests"].append(seed.late_guest(name, STATE["late"]))
             STATE["late"] += 1
-            _solve(churn=True)
-            self._json(_payload())
+            _solve(keep_seats=True)
+        elif self.path == "/api/pin":
+            guest, table = body.get("guest"), body.get("table")
+            if guest and table:
+                STATE["pins"][guest] = table
+                _solve(keep_seats=True)
+        elif self.path == "/api/unpin":
+            STATE["pins"].pop(body.get("guest"), None)
+            _solve(keep_seats=True)
+        elif self.path == "/api/clear-pins":
+            STATE["pins"].clear()
+            if STATE["plan"]:
+                _solve(keep_seats=True)
         elif self.path == "/api/reset":
             reset()
-            self._json(_payload())
         else:
             self.send_error(404)
+            return
+
+        self._json(_payload())
 
 
 def main() -> None:

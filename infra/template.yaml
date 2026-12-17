@@ -47,6 +47,21 @@ Resources:
           Properties:
             Path: /rsvp
             Method: POST
+        Pin:
+          Type: HttpApi
+          Properties:
+            Path: /pin
+            Method: POST
+        Unpin:
+          Type: HttpApi
+          Properties:
+            Path: /unpin
+            Method: POST
+        ClearPins:
+          Type: HttpApi
+          Properties:
+            Path: /clear-pins
+            Method: POST
         Reset:
           Type: HttpApi
           Properties:

@@ -4,14 +4,15 @@ Hard constraints (never violated in the returned plan):
   * table capacity
   * wheelchair slots per table
   * "apart" rules (the feuding uncles)
+  * pinned guests (the couple insisted on a specific table)
 
-Soft preferences (maximised):
+Soft preferences (maximised, tunable through Weights):
   * warmth for grandparents and guests who feel the cold
   * shelter from draughts
   * families seated together
   * balanced table sizes
   * "together" rules
-  * minimal churn when re-solving after a late RSVP
+  * stability when re-solving after a late RSVP
 """
 from __future__ import annotations
 
@@ -24,6 +25,16 @@ from .models import Guest, Rule, Table
 
 HARD_PENALTY = 1_000.0
 ITERATIONS_PER_GUEST = 60
+
+
+@dataclass(frozen=True)
+class Weights:
+    """Knobs the couple can turn between "cosy" and "keep the family together"."""
+
+    warmth: float = 1.0
+    family: float = 6.0
+    balance: float = 0.4
+    churn: float = 0.0
 
 
 @dataclass
@@ -42,9 +53,11 @@ def evaluate(
     tables: dict[str, Table],
     rules: list[Rule],
     prev: dict[str, str] | None = None,
-    churn_weight: float = 0.0,
+    weights: Weights = Weights(),
+    pins: dict[str, str] | None = None,
 ) -> tuple[int, float]:
     """Return (hard_violations, soft_score) for an assignment."""
+    pins = pins or {}
     hard = 0
     soft = 0.0
 
@@ -67,19 +80,19 @@ def evaluate(
             continue
         table = tables[tid]
         if guest.needs_warm:
-            soft += 3.0 * table.warmth - 2.0 * table.draught
+            soft += weights.warmth * (3.0 * table.warmth - 2.0 * table.draught)
         elif guest.age >= 65:
-            soft += 1.5 * table.warmth - 1.5 * table.draught
+            soft += weights.warmth * (1.5 * table.warmth - 1.5 * table.draught)
 
     family_tables: dict[str, set[str]] = defaultdict(set)
     for gid, tid in assignment.items():
         family_tables[guests[gid].family].add(tid)
     for tids in family_tables.values():
-        soft -= 6.0 * (len(tids) - 1)
+        soft -= weights.family * (len(tids) - 1)
 
     target = len(assignment) / max(len(tables), 1)
     for tid in tables:
-        soft -= 0.4 * abs(occupancy.get(tid, 0) - target)
+        soft -= weights.balance * abs(occupancy.get(tid, 0) - target)
 
     for rule in rules:
         ta, tb = assignment.get(rule.a), assignment.get(rule.b)
@@ -93,10 +106,14 @@ def evaluate(
         elif rule.kind == "together":
             soft -= rule.weight
 
-    if prev is not None and churn_weight:
+    for gid, tid in pins.items():
+        if gid in assignment and assignment[gid] != tid:
+            hard += 1
+
+    if prev is not None and weights.churn:
         for gid, tid in assignment.items():
             if gid in prev and prev[gid] != tid:
-                soft -= churn_weight
+                soft -= weights.churn
 
     return hard, soft
 
@@ -105,15 +122,22 @@ def _initial(
     guests: dict[str, Guest],
     tables: dict[str, Table],
     prev: dict[str, str] | None,
+    pins: dict[str, str],
     rng: random.Random,
 ) -> dict[str, str]:
-    """Greedy warm start: keep the previous plan, then seat families in blocks."""
+    """Greedy warm start: pins first, keep the previous plan, seat families in blocks."""
     assignment: dict[str, str] = {}
     capacity = {t.id: t.capacity for t in tables.values()}
     load: Counter[str] = Counter()
 
+    for gid in sorted(pins):
+        assignment[gid] = pins[gid]
+        load[pins[gid]] += 1
+
     if prev:
         for gid in sorted(guests):
+            if gid in assignment:
+                continue
             tid = prev.get(gid)
             if tid in capacity and load[tid] < capacity[tid]:
                 assignment[gid] = tid
@@ -148,13 +172,20 @@ def solve(
     *,
     seed: int = 7,
     prev: dict[str, str] | None = None,
-    churn_weight: float = 0.0,
+    weights: Weights | None = None,
+    pins: dict[str, str] | None = None,
     iterations: int | None = None,
 ) -> Plan:
     """Find a seating plan. Deterministic for a given seed and input."""
+    weights = weights or Weights()
     guest_map = {g.id: g for g in guests if g.rsvp}
     table_map = {t.id: t for t in tables}
     rule_list = list(rules)
+    pin_map = {
+        gid: tid
+        for gid, tid in (pins or {}).items()
+        if gid in guest_map and tid in table_map
+    }
 
     if not guest_map:
         return Plan({}, 0.0, 0)
@@ -164,10 +195,10 @@ def solve(
         raise ValueError(f"{len(guest_map)} guests but only {total_capacity} seats")
 
     rng = random.Random(seed)
-    assignment = _initial(guest_map, table_map, prev, rng)
+    assignment = _initial(guest_map, table_map, prev, pin_map, rng)
 
     def cost(a: dict[str, str]) -> float:
-        hard, soft = evaluate(a, guest_map, table_map, rule_list, prev, churn_weight)
+        hard, soft = evaluate(a, guest_map, table_map, rule_list, prev, weights, pin_map)
         return hard * HARD_PENALTY - soft
 
     current = cost(assignment)
@@ -209,7 +240,7 @@ def solve(
             best_cost = current
             best = dict(assignment)
 
-    hard, _ = evaluate(best, guest_map, table_map, rule_list)
+    hard, _ = evaluate(best, guest_map, table_map, rule_list, None, weights, pin_map)
     _, score = evaluate(best, guest_map, table_map, rule_list)
     moved = sorted(
         gid for gid in best if prev is not None and gid in prev and prev[gid] != best[gid]

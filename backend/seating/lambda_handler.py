@@ -10,9 +10,10 @@ import os
 from decimal import Decimal
 
 from . import seed
-from .solver import solve
+from .solver import Weights, solve
 
 EVENT_ID = os.environ.get("EVENT_ID", "demo")
+DEFAULT_WEIGHTS = {"warmth": 1, "family": 6, "stability": 5}
 _table = None
 
 
@@ -47,26 +48,37 @@ def _load() -> dict:
             "rules": [r.__dict__ for r in rules],
             "plan_json": None,
             "late": 0,
+            "pins": {},
+            "weights": dict(DEFAULT_WEIGHTS),
         }
         _save(state)
         return state
-    return _plain(item)
+    state = _plain(item)
+    state.setdefault("pins", {})
+    state.setdefault("weights", dict(DEFAULT_WEIGHTS))
+    return state
 
 
 def _save(state: dict) -> None:
     _store().put_item(Item=state)
 
 
-def _solve(state: dict, churn: bool) -> None:
+def _solve(state: dict, keep_seats: bool) -> None:
     from .models import Guest, Rule, Table
 
     guests = [Guest(**g) for g in state["guests"]]
     tables = [Table(**t) for t in state["tables"]]
     rules = [Rule(**r) for r in state["rules"]]
     prev = None
-    if churn and state.get("plan_json"):
+    if keep_seats and state.get("plan_json"):
         prev = json.loads(state["plan_json"])["assignment"]
-    plan = solve(guests, tables, rules, prev=prev, churn_weight=25 if prev else 0)
+    w = state["weights"]
+    weights = Weights(
+        warmth=float(w.get("warmth", 1)),
+        family=float(w.get("family", 6)),
+        churn=float(w.get("stability", 5)) * 5 if prev else 0.0,
+    )
+    plan = solve(guests, tables, rules, prev=prev, weights=weights, pins=state["pins"])
     state["plan_json"] = json.dumps(
         {
             "assignment": plan.assignment,
@@ -83,12 +95,27 @@ def handler(event, context):
     state = _load()
 
     if route == "POST /solve":
-        _solve(state, churn=False)
+        for key in ("warmth", "family", "stability"):
+            if key in body:
+                state["weights"][key] = body[key]
+        _solve(state, keep_seats=False)
     elif route == "POST /rsvp":
         name = (body.get("name") or "").strip() or "Mystery Guest"
         state["guests"].append(seed.late_guest(name, state.get("late", 0)).__dict__)
         state["late"] = state.get("late", 0) + 1
-        _solve(state, churn=True)
+        _solve(state, keep_seats=True)
+    elif route == "POST /pin":
+        guest, table = body.get("guest"), body.get("table")
+        if guest and table:
+            state["pins"][guest] = table
+            _solve(state, keep_seats=True)
+    elif route == "POST /unpin":
+        state["pins"].pop(body.get("guest"), None)
+        _solve(state, keep_seats=True)
+    elif route == "POST /clear-pins":
+        state["pins"] = {}
+        if state.get("plan_json"):
+            _solve(state, keep_seats=True)
     elif route == "POST /reset":
         _store().delete_item(Key={"id": EVENT_ID})
         state = _load()
@@ -104,6 +131,8 @@ def handler(event, context):
                 "guests": state["guests"],
                 "tables": state["tables"],
                 "rules": state["rules"],
+                "pins": state["pins"],
+                "weights": state["weights"],
                 "plan": json.loads(state["plan_json"]) if state.get("plan_json") else None,
             }
         ),

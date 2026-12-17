@@ -3,8 +3,9 @@
 Winter Hacks 2026 · team code4DNXFE
 
 A wedding seating planner that seats every guest, keeps the two feuding uncles apart,
-puts the grandparents near the heater, gives wheelchair users room, and re-solves when a
-late RSVP arrives without reshuffling the whole wedding.
+puts the grandparents near the heater, gives wheelchair users room, lets you pin
+whoever you want to a table, tunes the trade-offs with sliders, prints table cards,
+and re-solves when a late RSVP arrives without reshuffling the whole wedding.
 
 ## The hard part
 
@@ -15,7 +16,9 @@ Seating a wedding is a constraint problem with two faces:
   together, balanced tables, and *minimal churn* when the plan changes.
 
 The solver uses a greedy family-block warm start, then simulated annealing over
-guest swaps and table moves. The churn weight makes a re-solve keep almost everyone in
+guest swaps and table moves. Hard constraints include pins ("Chachi sits here, no
+argument"). Soft preferences are weights the couple can tune: warmth, family
+closeness, and stability. The churn weight makes a re-solve keep almost everyone in
 their seat: only the guests whose seats are actually needed move.
 
 ## Layout
@@ -24,16 +27,21 @@ their seat: only the guests whose seats are actually needed move.
 backend/
   seating/
     models.py         Guest / Table / Rule
-    solver.py         evaluate() + solve() (annealing, churn-aware)
+    solver.py         evaluate() + solve() (annealing, pins, tunable weights)
     seed.py           the demo wedding (~126 guests, 14 tables, feuding uncles)
     api.py            zero-dependency dev server (stdlib http.server)
     lambda_handler.py AWS Lambda adapter backed by DynamoDB
-  tests/              7 unittest cases
+  tests/              9 unittest cases
 frontend/
   index.html, app.js, styles.css   no build step; deploys as static files
 infra/
   template.yaml       AWS SAM: DynamoDB, Lambda, HTTP API, Step Functions
+  samconfig.toml      deploy defaults (ap-south-1)
   statemachine/solve.asl.json
+amplify.yml           Amplify Hosting build spec (static frontend)
+.github/workflows/    CI: solver tests + frontend syntax check
+DEPLOY.md             step-by-step AWS + Amplify guide
+SUBMISSION.md         pitch, demo shot list, hackathon checklist
 ```
 
 ## Run it locally
@@ -45,8 +53,8 @@ cd backend
 python3 -m seating.api
 ```
 
-Open <http://127.0.0.1:8000>, press **Solve seating**, then add a late RSVP and watch
-only a handful of guests move.
+Open <http://127.0.0.1:8000>, press **Solve seating**, drag a guest onto a table to
+pin them, move the sliders, and add a late RSVP to watch only a handful of guests move.
 
 ## Tests
 
@@ -79,7 +87,7 @@ rewrite `/api/*` to the API URL from the SAM outputs.
 
 ## Roadmap after the hackathon
 
-- Drag-and-drop pins ("Aunt Minakshi sits with us, whatever the solver says").
-- Multiple candidate plans with trade-off sliders (warmth vs. family closeness).
-- Print-ready table cards and a PDF export.
+- Multiple candidate plans side by side (compare score, churn and comfort).
 - Real auth and multi-event support (Cognito + Amplify).
+- QR-coded table cards and a PDF export.
+- Guest RSVP import from a spreadsheet.

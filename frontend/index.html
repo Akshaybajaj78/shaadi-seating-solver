@@ -23,13 +23,36 @@
     </header>
 
     <section class="controls">
-      <button id="solve" class="primary">Solve seating</button>
+      <div class="actions">
+        <button id="solve" class="primary">Solve seating</button>
+        <button id="print" class="ghost">Print cards</button>
+        <button id="clear-pins" class="ghost" disabled>Clear pins</button>
+        <button id="reset" class="ghost">Reset demo</button>
+      </div>
       <form id="rsvp-form">
         <input id="rsvp-name" placeholder="Late RSVP name, e.g. Aunt Minakshi" />
         <button type="submit">Add &amp; re-solve</button>
       </form>
-      <button id="reset" class="ghost">Reset demo</button>
-      <p class="hint">Re-solving after a late RSVP keeps everyone else in their seats.</p>
+      <div class="sliders">
+        <label>
+          Warmth
+          <input id="w-warmth" type="range" min="0" max="10" step="1" value="1" />
+          <output for="w-warmth">1</output>
+        </label>
+        <label>
+          Family together
+          <input id="w-family" type="range" min="0" max="10" step="1" value="6" />
+          <output for="w-family">6</output>
+        </label>
+        <label>
+          Stability
+          <input id="w-stability" type="range" min="0" max="10" step="1" value="5" />
+          <output for="w-stability">5</output>
+        </label>
+      </div>
+      <p class="hint">
+        Drag a guest onto a table to pin them. Double-click a pinned guest to unpin.
+      </p>
     </section>
 
     <main>
@@ -46,7 +69,7 @@
       </aside>
     </main>
 
-    <footer>♿ wheelchair access · 🧣 feels the cold · ✨ just moved</footer>
+    <footer>♿ wheelchair access · 🧣 feels the cold · 📌 pinned · ✨ just moved</footer>
     <script src="app.js"></script>
   </body>
 </html>

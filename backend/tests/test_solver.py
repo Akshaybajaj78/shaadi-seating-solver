@@ -3,6 +3,7 @@ import unittest
 from collections import Counter
 
 from seating import seed, solver
+from seating.solver import Weights
 
 
 class SolverTest(unittest.TestCase):
@@ -44,11 +45,35 @@ class SolverTest(unittest.TestCase):
             self.rules,
             seed=7,
             prev=self.plan.assignment,
-            churn_weight=25,
+            weights=Weights(churn=25),
         )
         self.assertEqual(again.hard_violations, 0)
         self.assertIn(late.id, again.assignment)
         self.assertLessEqual(len(again.moved), 6)
+
+    def test_pins_are_respected(self):
+        boss = self.guests[5]
+        table = self.tables[8]
+        plan = solver.solve(
+            self.guests, self.tables, self.rules, seed=7, pins={boss.id: table.id}
+        )
+        self.assertEqual(plan.assignment[boss.id], table.id)
+        self.assertEqual(plan.hard_violations, 0)
+
+    def test_warmth_weight_moves_elders_closer_to_the_heater(self):
+        def warmth_comfort(plan):
+            tables = {t.id: t for t in self.tables}
+            return sum(
+                tables[plan.assignment[g.id]].warmth
+                for g in self.guests
+                if g.needs_warm
+            )
+
+        warm = solver.solve(
+            self.guests, self.tables, self.rules, seed=7, weights=Weights(warmth=10)
+        )
+        self.assertEqual(warm.hard_violations, 0)
+        self.assertGreaterEqual(warmth_comfort(warm), warmth_comfort(self.plan))
 
     def test_not_enough_capacity_raises(self):
         with self.assertRaises(ValueError):
