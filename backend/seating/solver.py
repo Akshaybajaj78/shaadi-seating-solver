@@ -213,7 +213,7 @@ def solve(
 
     for i in range(iters):
         temp = t0 * (t1 / t0) ** (i / max(iters - 1, 1))
-        if rng.random() < 0.5:
+        if len(ids) > 1 and rng.random() < 0.5:
             a, b = rng.sample(ids, 2)
             if assignment[a] == assignment[b]:
                 continue

@@ -1,75 +1,29 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Shaadi Seating Solver</title>
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <header class="masthead">
-      <div class="title">
-        <p class="eyebrow">Winter Hacks 2026 · Team code4DNXFE</p>
-        <h1>Shaadi Seating Solver</h1>
-        <p class="tagline">
-          Seat the whole wedding without seating the two feuding uncles together.
-        </p>
-      </div>
-      <div class="scoreboard" id="scoreboard" hidden>
-        <div class="stat"><strong id="score">–</strong><span>comfort score</span></div>
-        <div class="stat"><strong id="violations">–</strong><span>hard conflicts</span></div>
-        <div class="stat"><strong id="moved">–</strong><span>guests moved</span></div>
-      </div>
-    </header>
-
-    <section class="controls">
-      <div class="actions">
-        <button id="solve" class="primary">Solve seating</button>
-        <button id="print" class="ghost">Print cards</button>
-        <button id="clear-pins" class="ghost" disabled>Clear pins</button>
-        <button id="reset" class="ghost">Reset demo</button>
-      </div>
-      <form id="rsvp-form">
-        <input id="rsvp-name" placeholder="Late RSVP name, e.g. Aunt Minakshi" />
-        <button type="submit">Add &amp; re-solve</button>
-      </form>
-      <div class="sliders">
-        <label>
-          Warmth
-          <input id="w-warmth" type="range" min="0" max="10" step="1" value="1" />
-          <output for="w-warmth">1</output>
-        </label>
-        <label>
-          Family together
-          <input id="w-family" type="range" min="0" max="10" step="1" value="6" />
-          <output for="w-family">6</output>
-        </label>
-        <label>
-          Stability
-          <input id="w-stability" type="range" min="0" max="10" step="1" value="5" />
-          <output for="w-stability">5</output>
-        </label>
-      </div>
-      <p class="hint">
-        Drag a guest onto a table to pin them. Double-click a pinned guest to unpin.
-      </p>
-    </section>
-
-    <main>
-      <section id="tables" class="tables" aria-label="Seating chart"></section>
-      <aside class="sidebar">
-        <section class="panel">
-          <h2>Rules</h2>
-          <ul id="rules" class="rules"></ul>
-        </section>
-        <section class="panel">
-          <h2>Guests</h2>
-          <div id="guests" class="guests"></div>
-        </section>
-      </aside>
-    </main>
-
-    <footer>♿ wheelchair access · 🧣 feels the cold · 📌 pinned · ✨ just moved</footer>
-    <script src="app.js"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#612c3a">
+  <meta name="description" content="A thoughtful wedding seating workspace powered by the Shaadi Seating Solver.">
+  <title>Shaadi Studio — Wedding seating planner</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div id="auth-screen" hidden></div>
+  <div id="app" hidden>
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation"></aside>
+    <div class="workspace">
+      <header class="topbar" id="topbar"></header>
+      <main id="main" tabindex="-1" aria-live="off"></main>
+      <footer class="footer">Shaadi Studio <span>·</span> Made for memorable gatherings <span>·</span> Powered by the original seating solver</footer>
+    </div>
+  </div>
+  <div id="overlay" hidden></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <div id="print-area" aria-hidden="true"></div>
+  <script src="app.js" defer></script>
+  <script src="studio.js" defer></script>
+</body>
 </html>
